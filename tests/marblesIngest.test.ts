@@ -183,6 +183,17 @@ describe("ingestMarblesGames (local, fake db)", () => {
     assert.equal(docs[0].endedAt, Date.UTC(2026, 10, 18, 18, 30, 0) / 1000);
   });
 
+  it("a running game's snapshot only raises its counts, the finished one sets them", async () => {
+    const db = new FakeDb();
+    await ingest(db, "u", [{ ...byId("a46498"), total_races: 2, total_players: 5 }]);
+    // The same game as SimpleMarbles really lists it while it runs: all zeroes.
+    await ingest(db, "u", [byId("a46498")]);
+    assert.deepEqual([db.col("marbles_games").docs[0].totalRaces, db.col("marbles_games").docs[0].totalPlayers], [2, 5]);
+
+    await ingest(db, "u", [{ ...byId("a46498"), final_status: "completed", total_races: 1, total_players: 4 }]);
+    assert.deepEqual([db.col("marbles_games").docs[0].totalRaces, db.col("marbles_games").docs[0].totalPlayers], [1, 4]);
+  });
+
   it("a game claimed once stays claimed when re-uploaded from another character", async () => {
     const db = new FakeDb();
     await ingest(db, "u", [byId("4d5861")]);
@@ -249,6 +260,12 @@ describe("calculateMarblesStats", () => {
       won: 0,
       uniquePlayers: 0,
     });
+  });
+
+  it("counts a running game once its races were reported live, and not before", () => {
+    const running = { ...rows().find((g) => g.gameId === "a46498")!, totalRaces: 1, totalPlayers: 3 };
+    assert.equal(calculateMarblesStats([running]).totals.games, 0);
+    assert.equal(calculateMarblesStats([{ ...running, live: true }]).totals.games, 1);
   });
 
   it("leaves out an own lobby that auto-closed empty", () => {

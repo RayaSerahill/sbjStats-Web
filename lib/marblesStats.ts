@@ -32,6 +32,7 @@ export type MarblesStatsGameRow = Pick<
   | "creatorName"
   | "creatorWorld"
   | "mine"
+  | "live"
 >;
 
 export type MarblesTotals = {
@@ -64,10 +65,13 @@ export type MarblesStats = {
 /**
  * A game counts once it is the uploader's own, has finished, and somebody
  * actually played: the archive also lists other dealers' games, games still
- * running, and lobbies that auto-closed with nobody in them.
+ * running, and lobbies that auto-closed with nobody in them. A running game
+ * counts too once its races have been reported live, since those races are
+ * over even if the game is not.
  */
-export function countsTowardMarblesStats(game: Pick<MarblesGameDoc, "mine" | "status" | "totalPlayers">) {
-  return game.mine === true && game.status !== MARBLES_STATUS_ACTIVE && (Number(game.totalPlayers) || 0) > 0;
+export function countsTowardMarblesStats(game: Pick<MarblesGameDoc, "mine" | "status" | "totalPlayers" | "live">) {
+  const settled = game.status !== MARBLES_STATUS_ACTIVE || game.live === true;
+  return game.mine === true && settled && (Number(game.totalPlayers) || 0) > 0;
 }
 
 /**
@@ -131,7 +135,7 @@ export type MarblesHostSummary = {
  * her first one finishes; `games` only counts the ones the public page would.
  */
 export function summarizeMarblesHosts(
-  rows: Array<Pick<MarblesGameDoc, "mine" | "status" | "totalPlayers" | "creatorName" | "creatorWorld">>,
+  rows: Array<Pick<MarblesGameDoc, "mine" | "status" | "totalPlayers" | "live" | "creatorName" | "creatorWorld">>,
   hiddenHosts: string[] = []
 ): MarblesHostSummary[] {
   const hidden = new Set(hiddenHosts);
@@ -180,6 +184,7 @@ export async function loadMarblesStatsForUploader(db: Db, uploaderId: string): P
           creatorName: 1,
           creatorWorld: 1,
           mine: 1,
+          live: 1,
         },
       }
     )

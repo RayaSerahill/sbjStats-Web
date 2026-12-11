@@ -23,6 +23,8 @@ type MarblesGameRow = {
   creatorWorld: string | null;
   mine: boolean;
   hasDetail: boolean;
+  /** Figures so far come from races reported as they ended, not from the archive. */
+  live: boolean;
 };
 
 type MarblesGamesResponse = {
@@ -58,9 +60,9 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 /** SimpleMarbles statuses arrive as active, completed, auto_closed. */
-function statusLabel(status: string) {
-  if (status === "active") return "running";
-  return status.replace(/_/g, " ") || "unknown";
+function statusLabel(game: MarblesGameRow) {
+  if (game.status === "active") return game.live ? "running, live results" : "running";
+  return game.status.replace(/_/g, " ") || "unknown";
 }
 
 function formatLabel(game: MarblesGameRow) {
@@ -283,7 +285,7 @@ export function MarblesGames() {
                     <div className="min-w-0">
                       <div className="truncate font-medium text-zinc-900">{fmtDate(game.startedAt)}</div>
                       <div className="truncate text-xs text-zinc-500">
-                        #{game.gameId} · {statusLabel(game.status)}
+                        #{game.gameId} · {statusLabel(game)}
                       </div>
                     </div>
                     <div className="min-w-0">

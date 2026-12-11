@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     marblesGames
       .find(
         { uploaderId: gate.auth.id, mine: true },
-        { projection: { _id: 0, mine: 1, status: 1, totalPlayers: 1, creatorName: 1, creatorWorld: 1 } }
+        { projection: { _id: 0, mine: 1, status: 1, totalPlayers: 1, live: 1, creatorName: 1, creatorWorld: 1 } }
       )
       .toArray(),
     marblesSettings.findOne({ uploaderId: gate.auth.id }, { projection: { hiddenHosts: 1, updatedAt: 1 } }),

@@ -119,6 +119,19 @@ describe("withoutHiddenMarblesHosts", () => {
     assert.deepEqual(left.map((game) => game.gameId), ["a", "b", "c", "e"]);
   });
 
+  it("hides a game that only knows its host's name when she is hidden on any world", () => {
+    // A game first seen as a live race: the plugin sends the host's name without her world.
+    const withLive = [...games, { gameId: "f", creatorName: "Raya' Serahill" }];
+    assert.deepEqual(
+      withoutHiddenMarblesHosts(withLive, ["Raya' Serahill@Lich"]).map((game) => game.gameId),
+      ["a", "b", "d", "e"]
+    );
+    assert.deepEqual(
+      withoutHiddenMarblesHosts(withLive, ["Lini Espi@Alpha"]).map((game) => game.gameId),
+      ["a", "c", "d", "e", "f"]
+    );
+  });
+
   it("never hides a game that has no host name", () => {
     const left = withoutHiddenMarblesHosts(games, ["", "Raya' Serahill@Alpha", "Lini Espi@Alpha", "Raya' Serahill@Lich", "Console"]);
     assert.deepEqual(left.map((game) => game.gameId), ["e"]);
@@ -246,6 +259,13 @@ describe("summarizeMarblesHosts", () => {
       .reduce((sum, host) => sum + host.games, 0);
     // The nameless game cannot be hidden, so the stats count it on top.
     assert.equal(calculateMarblesStats(rows, [], hidden).totals.games, visibleGames + 1);
+  });
+
+  it("counts a running game once its races were reported live, as the public page does", () => {
+    const live = game("raya-live", { status: "active", totalPlayers: 3, live: true });
+    const hosts = summarizeMarblesHosts([...rows, live]);
+    assert.equal(hosts.find((host) => host.name === RAYA)?.games, 3);
+    assert.equal(calculateMarblesStats([...rows, live]).totals.games, calculateMarblesStats(rows).totals.games + 1);
   });
 
   it("is empty with no games", () => {

@@ -18,6 +18,10 @@ import { syncMarblesGamePlayers } from "@/lib/marblesPlayers";
  * The archive lists every game the dealer can see, not only their own; `mine`
  * tells them apart. A game that is still running shows up as `active` with
  * zero totals and is overwritten by later snapshots.
+ *
+ * Races also arrive one at a time as they end (lib/marblesLive.ts). Those
+ * fill in a running game until the archive has its final figures, and the
+ * archive wins from then on.
  */
 export type MarblesGamePayload = {
   game_id: string | number;
@@ -66,9 +70,35 @@ export type NormalizedMarblesGame = {
   detail?: Record<string, unknown> | unknown[];
 };
 
+/**
+ * One race as SimpleMarbles' RaceEnded event reported it, kept on the game
+ * it belongs to. See lib/marblesLive.ts for what a race does and does not say.
+ */
+export type MarblesLiveRace = {
+  raceNumber: number;
+  track?: string;
+  /** What the winner gets: boost included, venue cut already out. A tournament's final carries the tournament prize. */
+  pot: number;
+  winner?: { name: string; world?: string; marbleId?: number; label?: string };
+  entries: Array<{ name: string; world?: string; marbles: number }>;
+  /** Unix seconds, UTC. When the plugin saw the race end. */
+  endedAt: number;
+  /** The character logged in at the time, as the plugin sent it. */
+  dealer?: string;
+};
+
 export type MarblesGameDoc = NormalizedMarblesGame & {
   uploaderId: string;
   detailUpdatedAt?: Date;
+  /** Races reported live, in race order. Kept after the archive takes over. */
+  liveRaces?: MarblesLiveRace[];
+  /** True while the game's figures come from live races rather than the archive. */
+  live?: boolean;
+  /**
+   * True while `mine` is only a live upload's guess: a race does not say who
+   * created the game. The archive settles it.
+   */
+  mineGuessed?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 };
@@ -241,19 +271,48 @@ export async function ingestMarblesGames(opts: {
   const marblesGames = opts.db.collection<MarblesGameDoc>("marbles_games");
   const now = opts.now ?? new Date();
 
+  // A live race claims its game for whoever was logged in, which is wrong when
+  // that character had joined somebody else's game. The archive names the
+  // creator, so a guessed claim is dropped when the names differ. This has to
+  // land before the creator's name is overwritten below. The row's own `mine`
+  // is not used to disown: it is false for the main's games whenever an alt
+  // uploads.
+  const disown: AnyBulkWriteOperation<MarblesGameDoc>[] = games
+    .filter((game) => !game.mine && game.creatorName !== undefined)
+    .map((game) => ({
+      updateOne: {
+        filter: {
+          uploaderId: opts.uploaderId,
+          gameId: game.gameId,
+          mineGuessed: true,
+          creatorName: { $ne: game.creatorName },
+        },
+        update: { $set: { mine: false } },
+      },
+    }));
+  if (disown.length > 0) await marblesGames.bulkWrite(disown, { ordered: false });
+
   const ops: AnyBulkWriteOperation<MarblesGameDoc>[] = games.map((game) => {
-    // The archive is a snapshot of SimpleMarbles' own totals, so the newest
-    // upload is the truth for every field it carries. Optional fields are only
-    // written when present so a sparse row never erases an earlier value.
-    const set: Partial<MarblesGameDoc> = {
-      status: game.status,
-      startedAt: game.startedAt,
+    const running = game.status === MARBLES_STATUS_ACTIVE;
+    const totals = {
       totalRaces: game.totalRaces,
       totalPlayers: game.totalPlayers,
       totalTaken: game.totalTaken,
       totalPayouts: game.totalPayouts,
       totalVenueCut: game.totalVenueCut,
       totalBoost: game.totalBoost,
+    };
+
+    // The archive is a snapshot of SimpleMarbles' own totals, so the newest
+    // upload is the truth for every field it carries. Optional fields are only
+    // written when present so a sparse row never erases an earlier value.
+    const set: Partial<MarblesGameDoc> = {
+      status: game.status,
+      startedAt: game.startedAt,
+      // A running game's row has been seen with all-zero totals, so it may
+      // only raise the counts: otherwise a snapshot taken mid-game would wipe
+      // what the live races have added up so far.
+      ...(running ? {} : totals),
       tournament: game.tournament,
       updatedAt: now,
       ...(game.theme !== undefined ? { theme: game.theme } : {}),
@@ -271,11 +330,21 @@ export async function ingestMarblesGames(opts: {
       ...(game.detail !== undefined ? { detail: game.detail, detailUpdatedAt: now } : {}),
     };
 
+    const unset: Partial<Record<"live" | "mineGuessed", "">> = {
+      // Once the game has finished or its detail is here, the archive's
+      // figures replace the live ones.
+      ...(!running || game.detail !== undefined ? { live: "" as const } : {}),
+      // Ownership is settled as soon as the archive has said whose game it is.
+      ...(game.mine || game.creatorName !== undefined ? { mineGuessed: "" as const } : {}),
+    };
+
     return {
       updateOne: {
         filter: { uploaderId: opts.uploaderId, gameId: game.gameId },
         update: {
           $set: set,
+          ...(running ? { $max: totals } : {}),
+          ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
           $setOnInsert: {
             uploaderId: opts.uploaderId,
             gameId: game.gameId,

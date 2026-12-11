@@ -53,7 +53,7 @@ export async function GET(req: Request) {
   }
 
   const rows = await marblesGames
-    .find(filter, { projection: { detail: 0 } })
+    .find(filter, { projection: { detail: 0, liveRaces: 0 } })
     .sort({ startedAt: -1, _id: -1 })
     .skip(skip)
     .limit(pageSize + 1)
@@ -87,6 +87,7 @@ export async function GET(req: Request) {
       creatorWorld: game.creatorWorld ?? null,
       mine: Boolean(game.mine),
       hasDetail: game.detailUpdatedAt != null,
+      live: Boolean(game.live),
     })),
   });
 }

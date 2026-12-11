@@ -42,7 +42,15 @@ export function normalizeHiddenMarblesHosts(value: unknown): string[] {
   return Array.from(seen).sort((a, b) => a.localeCompare(b));
 }
 
-/** The games left once every hidden host's games are taken out. Games with no host name always stay. */
+/**
+ * The games left once every hidden host's games are taken out. Games with no
+ * host name always stay.
+ *
+ * A game first seen as a live race can know its host's name before her world.
+ * Such a game is hidden when any hidden host has that name, whatever her
+ * world: showing a game its host asked to keep off the page is the worse
+ * mistake.
+ */
 export function withoutHiddenMarblesHosts<T extends { creatorName?: string | null; creatorWorld?: string | null }>(
   games: T[],
   hiddenHosts: string[]
@@ -50,8 +58,11 @@ export function withoutHiddenMarblesHosts<T extends { creatorName?: string | nul
   if (hiddenHosts.length === 0) return games;
 
   const hidden = new Set(hiddenHosts);
+  const hiddenNames = new Set(hiddenHosts.map((host) => host.split("@")[0]));
   return games.filter((game) => {
     const host = marblesHostName(game.creatorName, game.creatorWorld);
-    return !host || !hidden.has(host);
+    if (!host) return true;
+    if (hidden.has(host)) return false;
+    return normalizeMarblesHostName(game.creatorWorld) !== "" || !hiddenNames.has(host);
   });
 }

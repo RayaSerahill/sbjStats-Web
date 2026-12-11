@@ -29,6 +29,8 @@ class FakeBulkWriteError extends Error {
   }
 }
 
+const UPDATE_OPERATORS = ["$set", "$unset", "$inc", "$min", "$max", "$setOnInsert"] as const;
+
 function valuesEqual(a: any, b: any) {
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   return a === b;
@@ -46,6 +48,10 @@ function matches(doc: Doc, filter: Doc): boolean {
       const present = doc[key] !== undefined;
       return present === Boolean((value as Doc).$exists);
     }
+    if (value && typeof value === "object" && !(value instanceof Date) && "$ne" in (value as Doc)) {
+      // Like MongoDB, a missing field is "not equal" to anything but null.
+      return !valuesEqual(doc[key], (value as Doc).$ne);
+    }
     return valuesEqual(doc[key], value);
   });
 }
@@ -55,9 +61,11 @@ export class FakeCollection {
   docs: Doc[] = [];
   private uniqueKeyFns: Array<(doc: Doc) => string | undefined>;
   private nextId = 1;
+  private strict: boolean;
 
-  constructor(name: string) {
+  constructor(name: string, strict = false) {
     this.name = name;
+    this.strict = strict;
     this.uniqueKeyFns = [];
     if (name === "games") {
       // Per-uploader dedupe index { uploaderId: 1, dedupeKey: 1 } (partial).
@@ -140,6 +148,19 @@ export class FakeCollection {
   }
 
   private applyUpdate(filter: Doc, update: Doc, upsert: boolean) {
+    if (this.strict) {
+      // MongoDB refuses an update that names one field under two operators
+      // ("would create a conflict"). Fail the same way so tests catch it.
+      const seen = new Map<string, string>();
+      for (const op of UPDATE_OPERATORS) {
+        for (const key of Object.keys(update[op] ?? {})) {
+          const clash = seen.get(key);
+          if (clash) throw new Error(`fakeDb: update names '${key}' under both ${clash} and ${op}`);
+          seen.set(key, op);
+        }
+      }
+    }
+
     const existing = this.docs.find((doc) => matches(doc, filter));
 
     if (existing) {
@@ -152,16 +173,25 @@ export class FakeCollection {
         const current = existing[key];
         if (current === undefined || (value as any) < current) existing[key] = value;
       }
+      for (const [key, value] of Object.entries(update.$max ?? {})) {
+        const current = existing[key];
+        if (current === undefined || (value as any) > current) existing[key] = value;
+      }
       return { matched: 1, upserted: false };
     }
 
     if (!upsert) return { matched: 0, upserted: false };
 
     const doc: Doc = {};
-    for (const [key, value] of Object.entries(filter)) doc[key] = value;
+    for (const [key, value] of Object.entries(filter)) {
+      // Only equality conditions become fields of the new document.
+      const isOperator = value && typeof value === "object" && !(value instanceof Date) && Object.keys(value).some((k) => k.startsWith("$"));
+      if (!key.startsWith("$") && !isOperator) doc[key] = value;
+    }
     for (const [key, value] of Object.entries(update.$setOnInsert ?? {})) doc[key] = value;
     for (const [key, value] of Object.entries(update.$set ?? {})) doc[key] = value;
     for (const [key, value] of Object.entries(update.$min ?? {})) doc[key] = value;
+    for (const [key, value] of Object.entries(update.$max ?? {})) doc[key] = value;
     for (const [key, value] of Object.entries(update.$inc ?? {})) doc[key] = Number(value);
     if (!("_id" in doc)) doc._id = this.newId();
 
@@ -225,11 +255,17 @@ export class FakeCollection {
 
 export class FakeDb {
   private collections = new Map<string, FakeCollection>();
+  private strict: boolean;
+
+  /** `strict` makes updates fail the way MongoDB does when two operators name the same field. */
+  constructor(opts: { strict?: boolean } = {}) {
+    this.strict = opts.strict === true;
+  }
 
   collection(name: string): any {
     let col = this.collections.get(name);
     if (!col) {
-      col = new FakeCollection(name);
+      col = new FakeCollection(name, this.strict);
       this.collections.set(name, col);
     }
     return col;

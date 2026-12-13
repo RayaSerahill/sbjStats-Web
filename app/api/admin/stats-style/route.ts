@@ -1,57 +1,24 @@
+import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
-import { ensureGameCollections, getDb } from "@/lib/db";
 import { requireAdminRequest } from "@/lib/auth";
-import { getStatsStyleForUploader, normalizeStatsStyle, type StatsStyleDoc, type StatsStyleInput } from "@/lib/statsStyle";
+import { ensureGameCollections, getDb } from "@/lib/db";
+import { getStatsStyleWithHistory, saveStatsStyle, type StatsStyleChange, type StatsStyleInput } from "@/lib/statsStyle";
 
 export async function GET(req: Request) {
-  await ensureGameCollections();
   const gate = await requireAdminRequest(req);
   if (!gate.ok) return gate.res;
 
+  await ensureGameCollections();
   const db = await getDb();
-  const style = await getStatsStyleForUploader(gate.auth.id, db);
-  return NextResponse.json({ ok: true, style });
+  const state = await getStatsStyleWithHistory(gate.auth.id, db);
+  return NextResponse.json({ ok: true, ...state });
 }
 
-export async function PUT(req: Request) {
-  await ensureGameCollections();
+async function writeStyle(req: Request, method: "PUT" | "PATCH" | "POST") {
   const gate = await requireAdminRequest(req);
   if (!gate.ok) return gate.res;
 
-  let body: StatsStyleInput;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  const style = normalizeStatsStyle(body);
-  const now = new Date();
-  const db = await getDb();
-  const styles = db.collection<StatsStyleDoc>("stats_styles");
-
-  await styles.updateOne(
-    { uploaderId: gate.auth.id },
-    {
-      $set: { ...style, uploaderId: gate.auth.id, updatedAt: now },
-      $setOnInsert: { createdAt: now },
-    },
-    { upsert: true }
-  );
-
-  return NextResponse.json({ ok: true, style });
-}
-
-/**
- * Partial update: merges the given fields onto the stored style so a
- * caller (the live editor) can save one group without resending the rest.
- */
-export async function PATCH(req: Request) {
-  await ensureGameCollections();
-  const gate = await requireAdminRequest(req);
-  if (!gate.ok) return gate.res;
-
-  let body: StatsStyleInput;
+  let body: StatsStyleInput & { versionId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -61,20 +28,35 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Expected an object" }, { status: 400 });
   }
 
+  let change: StatsStyleChange;
+  if (method === "POST") {
+    const { versionId } = body;
+    if (typeof versionId !== "string" || !ObjectId.isValid(versionId)) {
+      return NextResponse.json({ error: "Invalid style version" }, { status: 400 });
+    }
+    change = { restoreVersionId: new ObjectId(versionId) };
+  } else {
+    change = { style: body, merge: method === "PATCH" };
+  }
+
+  await ensureGameCollections();
   const db = await getDb();
-  const current = await getStatsStyleForUploader(gate.auth.id, db);
-  const style = normalizeStatsStyle({ ...current, ...body });
-  const now = new Date();
-  const styles = db.collection<StatsStyleDoc>("stats_styles");
+  const result = await saveStatsStyle(gate.auth.id, change, db);
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+  return NextResponse.json(result);
+}
 
-  await styles.updateOne(
-    { uploaderId: gate.auth.id },
-    {
-      $set: { ...style, uploaderId: gate.auth.id, updatedAt: now },
-      $setOnInsert: { createdAt: now },
-    },
-    { upsert: true }
-  );
+export function PUT(req: Request) {
+  return writeStyle(req, "PUT");
+}
 
-  return NextResponse.json({ ok: true, style });
+// The live editor saves one group without resending the remaining fields.
+export function PATCH(req: Request) {
+  return writeStyle(req, "PATCH");
+}
+
+export function POST(req: Request) {
+  return writeStyle(req, "POST");
 }

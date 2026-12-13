@@ -614,6 +614,11 @@ export function StatsStyleEditor() {
     }
   };
 
+  const reset = () => {
+    if (!window.confirm("Reset all stats pages to the default style? This saves the defaults immediately and discards unsaved edits.")) return;
+    return updateStyle("reset", defaults, "Stats style reset to defaults", "Failed to reset stats style");
+  };
+
   const restore = () => {
     if (!selectedVersion || !window.confirm("Restore this style across all stats pages? This will discard unsaved edits.")) return;
     return updateStyle("restore", { versionId: selectedVersion }, "Stats style restored", "Failed to restore stats style");
@@ -945,7 +950,7 @@ export function StatsStyleEditor() {
         </button>
         <button
           type="button"
-          onClick={() => updateStyle("reset", defaults, "Stats style reset to defaults", "Failed to reset stats style")}
+          onClick={reset}
           disabled={busy || loading}
           className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
         >

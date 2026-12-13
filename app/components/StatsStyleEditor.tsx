@@ -3,156 +3,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DashboardPageHeader } from "@/app/components/DashboardSection";
-
-type StatsFontStyle = "sans" | "serif" | "mono" | "old-london";
-type StatsWheelLayout = "classic" | "fortune";
-type StatsBackgroundMode = "color" | "image" | "gradient";
-type StatsImageFit = "cover" | "repeat";
-type StatsGradientDirection =
-  | "to bottom"
-  | "to top"
-  | "to right"
-  | "to left"
-  | "to bottom right"
-  | "to bottom left"
-  | "to top right"
-  | "to top left";
-
-type StatsBackgroundStyle = {
-  mode: StatsBackgroundMode;
-  color: string;
-  imageUrl: string;
-  imageFit: StatsImageFit;
-  gradientColors: string[];
-  gradientDirection: StatsGradientDirection;
-};
-
-type StatsNavItemStyle = {
-  background: StatsBackgroundStyle;
-  borderRadius: number;
-  fontColor: string;
-  fontSize: number;
-  fontStyle: StatsFontStyle;
-};
-
-type StatsStyle = {
-  wheelLayout: StatsWheelLayout;
-  background: StatsBackgroundStyle;
-  containerBackground: StatsBackgroundStyle;
-  elementBackground: StatsBackgroundStyle;
-  headerTextColor: string;
-  fontColor: string;
-  fontStyle: StatsFontStyle;
-  leaderboardSize: number;
-  pieChartColors: string[];
-  barChartProfitColor: string;
-  barChartLossColor: string;
-  barChartDays: number;
-  playerSearchPopupBackground: StatsBackgroundStyle;
-  playerSearchAccentColor: string;
-  playerSearchChartProfitColor: string;
-  playerSearchChartLossColor: string;
-  playerSearchChartTotalProfitColor: string;
-  scratchBackground: StatsBackgroundStyle;
-  scratchContainerBackground: StatsBackgroundStyle;
-  scratchElementBackground: StatsBackgroundStyle;
-  scratchFontColor: string;
-  scratchFontStyle: StatsFontStyle;
-  scratchLeaderboardSize: number;
-  scratchChartCardsColor: string;
-  scratchChartWinsColor: string;
-  scratchChartValueColor: string;
-  scratchLeaderboardTableBackground: StatsBackgroundStyle;
-  scratchLeaderboardTableHeaderBackground: StatsBackgroundStyle;
-  scratchLeaderboardTableHeaderTextColor: string;
-  scratchLeaderboardTabContainerBackground: StatsBackgroundStyle;
-  scratchLeaderboardTabActiveBackground: StatsBackgroundStyle;
-  scratchLeaderboardTabInactiveBackground: StatsBackgroundStyle;
-  scratchLeaderboardTabHoverBackground: StatsBackgroundStyle;
-  scratchLeaderboardTabActiveTextColor: string;
-  scratchLeaderboardTabInactiveTextColor: string;
-  scratchLeaderboardTabHoverTextColor: string;
-  publicNavShowBlackjack: boolean;
-  publicNavShowScratch: boolean;
-  publicNavShowWheel: boolean;
-  publicNavShowMarbles: boolean;
-  publicNavBackground: StatsBackgroundStyle;
-  publicNavBorderRadius: number;
-  publicNavFontColor: string;
-  publicNavFontSize: number;
-  publicNavFontStyle: StatsFontStyle;
-  publicNavInactive: StatsNavItemStyle;
-  publicNavHover: StatsNavItemStyle;
-  publicNavActive: StatsNavItemStyle;
-};
-
-const makeBackground = (color: string): StatsBackgroundStyle => ({
-  mode: "color",
-  color,
-  imageUrl: "",
-  imageFit: "cover",
-  gradientColors: [color, color],
-  gradientDirection: "to bottom",
-});
-
-const makeNavItemStyle = (background: string, fontColor: string, fontStyle: StatsFontStyle): StatsNavItemStyle => ({
-  background: makeBackground(background),
-  borderRadius: 14,
-  fontColor,
-  fontSize: 14,
-  fontStyle,
-});
-
-const defaults: StatsStyle = {
-  wheelLayout: "classic",
-  background: makeBackground("#000000"),
-  containerBackground: makeBackground("#ffffff"),
-  elementBackground: makeBackground("#ffffff"),
-  headerTextColor: "#000000",
-  fontColor: "#000000",
-  fontStyle: "sans",
-  leaderboardSize: 20,
-  pieChartColors: ["#ff0000", "#d52d00", "#ff9a56", "#ffffff", "#d162a4", "#a30262"],
-  barChartProfitColor: "#16a34a",
-  barChartLossColor: "#dc2626",
-  barChartDays: 20,
-  playerSearchPopupBackground: makeBackground("#ffffff"),
-  playerSearchAccentColor: "#ff9fc6",
-  playerSearchChartProfitColor: "#16a34a",
-  playerSearchChartLossColor: "#dc2626",
-  playerSearchChartTotalProfitColor: "#ff9fc6",
-  scratchBackground: makeBackground("#000000"),
-  scratchContainerBackground: makeBackground("#ffffff"),
-  scratchElementBackground: makeBackground("#ffffff"),
-  scratchFontColor: "#000000",
-  scratchFontStyle: "sans",
-  scratchLeaderboardSize: 20,
-  scratchChartCardsColor: "#3b82f6",
-  scratchChartWinsColor: "#ec4899",
-  scratchChartValueColor: "#22c55e",
-  scratchLeaderboardTableBackground: makeBackground("#ffffff"),
-  scratchLeaderboardTableHeaderBackground: makeBackground("#ffffff"),
-  scratchLeaderboardTableHeaderTextColor: "#000000",
-  scratchLeaderboardTabContainerBackground: makeBackground("#ffffff"),
-  scratchLeaderboardTabActiveBackground: makeBackground("#ec4899"),
-  scratchLeaderboardTabInactiveBackground: makeBackground("#ffffff"),
-  scratchLeaderboardTabHoverBackground: makeBackground("#fdf2f8"),
-  scratchLeaderboardTabActiveTextColor: "#ffffff",
-  scratchLeaderboardTabInactiveTextColor: "#000000",
-  scratchLeaderboardTabHoverTextColor: "#000000",
-  publicNavShowBlackjack: true,
-  publicNavShowScratch: true,
-  publicNavShowWheel: false,
-  publicNavShowMarbles: false,
-  publicNavBackground: makeBackground("#ffffff"),
-  publicNavBorderRadius: 18,
-  publicNavFontColor: "#000000",
-  publicNavFontSize: 14,
-  publicNavFontStyle: "sans",
-  publicNavInactive: makeNavItemStyle("#ffffff", "#000000", "sans"),
-  publicNavHover: makeNavItemStyle("#f3f4f6", "#000000", "sans"),
-  publicNavActive: makeNavItemStyle("#111111", "#ffffff", "sans"),
-};
+import type { StatsStyleVersionSummary } from "@/lib/statsStyle";
+import {
+  DEFAULT_STATS_STYLE as defaults,
+  type NormalizedStatsStyle,
+  type StatsBackgroundStyle,
+  type StatsFontStyle,
+  type StatsGradientDirection,
+  type StatsImageFit,
+  type StatsNavItemStyle,
+  type StatsWheelLayout,
+} from "@/lib/statsStyleShared";
 
 const fontOptions = [
   { value: "sans", label: "Sans" },
@@ -686,30 +547,34 @@ function NavItemStyleEditor({
   );
 }
 
+const versionDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+
 export function StatsStyleEditor() {
-  const [style, setStyle] = useState<StatsStyle>(defaults);
-  const [busy, setBusy] = useState(false);
+  const [style, setStyle] = useState(defaults);
+  const [versions, setVersions] = useState<StatsStyleVersionSummary[] | null>(null);
+  const [selectedVersion, setSelectedVersion] = useState("");
+  const [operation, setOperation] = useState<"save" | "reset" | "restore" | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
-
-  const load = async () => {
-    const res = await fetch("/api/admin/stats-style", { cache: "no-store" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error ?? "Failed to load stats style");
-    setStyle({ ...defaults, ...(data?.style ?? {}) });
-  };
+  const busy = operation !== null;
 
   useEffect(() => {
+    const controller = new AbortController();
     (async () => {
-      setLoading(true);
       try {
-        await load();
+        const res = await fetch("/api/admin/stats-style", { cache: "no-store", signal: controller.signal });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.style) throw new Error(data?.error ?? "Failed to load stats style");
+        if (controller.signal.aborted) return;
+        setStyle(data.style);
+        setVersions(data.versions ?? []);
       } catch (e: unknown) {
-        setMessage(getErrorMessage(e, "Failed to load stats style"));
+        if (!controller.signal.aborted) setMessage(getErrorMessage(e, "Failed to load stats style"));
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, []);
 
   const pieColors = useMemo(() => {
@@ -718,45 +583,40 @@ export function StatsStyleEditor() {
     return arr;
   }, [style.pieChartColors]);
 
-  const save = async () => {
-    setBusy(true);
+  const updateStyle = async (
+    action: NonNullable<typeof operation>,
+    body: NormalizedStatsStyle | { versionId: string },
+    successMessage: string,
+    errorMessage: string,
+  ) => {
+    setOperation(action);
     setMessage(null);
     try {
       const res = await fetch("/api/admin/stats-style", {
-        method: "PUT",
+        method: action === "restore" ? "POST" : "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...style, pieChartColors: pieColors }),
+        body: JSON.stringify(body),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error ?? "Failed to save stats style");
-      setStyle({ ...defaults, ...(data?.style ?? {}) });
-      setMessage("Stats style saved");
+      const data = await res.json().catch(() => null);
+      if (res.status === 404 && "versionId" in body) {
+        setVersions((current) => current?.filter(({ id }) => id !== body.versionId) ?? null);
+        setSelectedVersion("");
+      }
+      if (!res.ok || !data?.style) throw new Error(data?.error ?? errorMessage);
+      setStyle(data.style);
+      setVersions(data.versions ?? []);
+      setSelectedVersion("");
+      setMessage(successMessage);
     } catch (e: unknown) {
-      setMessage(getErrorMessage(e, "Failed to save stats style"));
+      setMessage(getErrorMessage(e, errorMessage));
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
 
-  const reset = async () => {
-    setStyle(defaults);
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/admin/stats-style", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(defaults),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error ?? "Failed to reset stats style");
-      setStyle({ ...defaults, ...(data?.style ?? {}) });
-      setMessage("Stats style reset to defaults");
-    } catch (e: unknown) {
-      setMessage(getErrorMessage(e, "Failed to reset stats style"));
-    } finally {
-      setBusy(false);
-    }
+  const restore = () => {
+    if (!selectedVersion || !window.confirm("Restore this style across all stats pages? This will discard unsaved edits.")) return;
+    return updateStyle("restore", { versionId: selectedVersion }, "Stats style restored", "Failed to restore stats style");
   };
 
   const setPieColor = (index: number, value: string) => {
@@ -777,7 +637,47 @@ export function StatsStyleEditor() {
 
       {loading ? <div className="mt-4 text-sm text-zinc-700">Loading…</div> : null}
 
-      <div className="mt-6 grid gap-6">
+      {versions ? (
+        <div className="mt-6">
+          <SectionCard
+            title="Version history"
+            description="Your last 30 saved styles are kept, including the current style. Restoring a version saves it as the current style."
+          >
+            {versions.length ? (
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="block min-w-0 text-sm text-zinc-800">
+                  <span className="text-xs font-medium">Saved version</span>
+                  <select
+                    value={selectedVersion}
+                    onChange={(e) => setSelectedVersion(e.target.value)}
+                    disabled={busy}
+                    className="mt-2 block max-w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none"
+                  >
+                    <option value="">Choose an earlier version</option>
+                    {versions.map(({ id, savedAt }, index) => (
+                      <option key={id} value={id}>
+                        {versionDate.format(new Date(savedAt))} · {index + 1} {index === 0 ? "save" : "saves"} ago
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={restore}
+                  disabled={busy || !selectedVersion}
+                  className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {operation === "restore" ? "Restoring…" : "Restore version"}
+                </button>
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-600">No earlier versions yet.</p>
+            )}
+          </SectionCard>
+        </div>
+      ) : null}
+
+      <fieldset disabled={busy || loading} className="mt-6 grid min-w-0 gap-6">
         <SectionCard
           title="Wheel page layout"
           description="Pick which look the public wheel page wears. Classic keeps the scratch-styled page; Fortune is the new pastel board."
@@ -1031,27 +931,27 @@ export function StatsStyleEditor() {
             />
           </div>
         </SectionCard>
-      </div>
+      </fieldset>
 
       {/* Sticks to the bottom of the viewport while the editor is on screen, so Save is always within reach. */}
       <div className="sticky bottom-0 z-20 -mx-5 -mb-5 mt-5 flex flex-wrap items-center gap-3 rounded-b-3xl border-t border-zinc-200 bg-white/90 px-5 py-3 backdrop-blur">
         <button
           type="button"
-          onClick={save}
+          onClick={() => updateStyle("save", { ...style, pieChartColors: pieColors }, "Stats style saved", "Failed to save stats style")}
           disabled={busy || loading}
           className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {busy ? "Saving…" : "Save style"}
+          {operation === "save" ? "Saving…" : "Save style"}
         </button>
         <button
           type="button"
-          onClick={reset}
+          onClick={() => updateStyle("reset", defaults, "Stats style reset to defaults", "Failed to reset stats style")}
           disabled={busy || loading}
           className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Reset to defaults
+          {operation === "reset" ? "Resetting…" : "Reset to defaults"}
         </button>
-        {message ? <div className="self-center text-sm text-zinc-700">{message}</div> : null}
+        <div role="status" className="text-sm text-zinc-700">{message}</div>
       </div>
     </div>
   );

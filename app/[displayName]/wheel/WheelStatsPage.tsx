@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { getBackgroundStyleCss, getStatsFontFamily } from "@/lib/statsStyleShared";
+import { getBackgroundStyleCss, getScratchHeaderTextColor, getStatsFontFamily } from "@/lib/statsStyleShared";
 import { ensureAuthCollections, getDb } from "@/lib/db";
 import { WheelCharts } from "./charts";
 import { WheelLeaderboard } from "./leaderboard";
@@ -77,6 +77,7 @@ export async function WheelStatsPage({ params }: { params: Promise<{ displayName
   }
 
   const fontColor = style.scratchFontColor;
+  const headerTextColor = getScratchHeaderTextColor(style);
   const fontFamily = getStatsFontFamily(style.scratchFontStyle);
   const pageBackgroundStyle = getBackgroundStyleCss(style.scratchBackground);
   const containerBackgroundStyle = getBackgroundStyleCss(style.scratchContainerBackground);
@@ -105,10 +106,10 @@ export async function WheelStatsPage({ params }: { params: Promise<{ displayName
       </div>
       <div className="mx-auto w-full max-w-5xl rounded-3xl border border-black/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.18)]" style={containerBackgroundStyle}>
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold" style={{ color: fontColor }}>{result.displayName}</h1>
-          <p className="text-sm" style={{ color: fontColor }}>
+          <h1 className="text-2xl font-semibold" style={{ color: headerTextColor }}>{result.displayName}</h1>
+          <p className="text-sm" style={{ color: headerTextColor }}>
             Wheel stats for uploader{" "}
-            <span className="font-medium" style={{ color: fontColor }}>
+            <span className="font-medium" style={{ color: headerTextColor }}>
               {result.username || result.displayName}
             </span>
           </p>

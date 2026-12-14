@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { DashboardPageHeader } from "@/app/components/DashboardSection";
 import type { StatsStyleVersionSummary } from "@/lib/statsStyle";
 import {
   DEFAULT_STATS_STYLE as defaults,
+  resolveMatchedStatsStyle,
   type NormalizedStatsStyle,
   type StatsBackgroundStyle,
   type StatsFontStyle,
@@ -403,6 +405,7 @@ function WheelLayoutPicker({ value, onChange }: { value: StatsWheelLayout; onCha
   );
 }
 
+/** Collapsed until opened. Native details, so it keeps opening while the form is disabled. */
 function SectionCard({
   title,
   description,
@@ -413,14 +416,30 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-zinc-200 bg-zinc-50/80 p-5">
-      <div className="border-b border-zinc-200 pb-4">
-        <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
-        <p className="mt-1 text-sm text-zinc-600">{description}</p>
-      </div>
-      <div className="mt-5 grid gap-5">{children}</div>
-    </div>
+    <details className="group min-w-0 rounded-3xl border border-zinc-200 bg-zinc-50/80">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-3xl p-5 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
+          <p className="mt-1 text-sm text-zinc-600">{description}</p>
+        </div>
+        <ChevronDown className="h-5 w-5 shrink-0 text-zinc-500 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="mx-5 grid gap-5 border-t border-zinc-200 py-5">{children}</div>
+    </details>
   );
+}
+
+/** Greys out and disables settings that follow the Blackjack page. */
+function MatchLock({ locked, children }: { locked: boolean; children: ReactNode }) {
+  return (
+    <fieldset disabled={locked} className={`grid min-w-0 gap-5 ${locked ? "opacity-50" : ""}`}>
+      {children}
+    </fieldset>
+  );
+}
+
+function MatchNote({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl border border-[#FF9FC6]/30 bg-[#fff7fb] px-4 py-3 text-sm text-zinc-700">{children}</p>;
 }
 
 function SelectField({
@@ -557,6 +576,9 @@ export function StatsStyleEditor() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const busy = operation !== null;
+  const matched = style.matchAllPages;
+  // Locked fields show the Blackjack values the pages wear; `style` keeps the host's own for later.
+  const shown = useMemo(() => resolveMatchedStatsStyle(style), [style]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -683,12 +705,29 @@ export function StatsStyleEditor() {
       ) : null}
 
       <fieldset disabled={busy || loading} className="mt-6 grid min-w-0 gap-6">
+        <label className="flex cursor-pointer items-start gap-3 rounded-3xl border border-zinc-200 bg-zinc-50/80 p-5">
+          <input
+            type="checkbox"
+            checked={matched}
+            onChange={(e) => setStyle((s) => ({ ...s, matchAllPages: e.target.checked }))}
+            className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-300"
+          />
+          <span>
+            <span className="block text-base font-semibold text-zinc-900">Match all pages</span>
+            <span className="mt-1 block text-sm text-zinc-600">
+              Scratch, Wheel and Marbles copy the Blackjack page&apos;s style. Their own settings are kept and come back when you turn this off.
+            </span>
+          </span>
+        </label>
         <SectionCard
           title="Wheel page layout"
           description="Pick which look the public wheel page wears. Classic keeps the scratch-styled page; Fortune is the new pastel board."
         >
-          <WheelLayoutPicker value={style.wheelLayout} onChange={(wheelLayout) => setStyle((s) => ({ ...s, wheelLayout }))} />
-          {style.wheelLayout === "fortune" ? (
+          {matched ? <MatchNote>Match all pages is on, so the wheel page uses Classic in the Blackjack page&apos;s style.</MatchNote> : null}
+          <MatchLock locked={matched}>
+            <WheelLayoutPicker value={shown.wheelLayout} onChange={(wheelLayout) => setStyle((s) => ({ ...s, wheelLayout }))} />
+          </MatchLock>
+          {shown.wheelLayout === "fortune" ? (
             <div className="rounded-2xl border border-[#FF9FC6]/30 bg-[#fff7fb] p-4">
               <div className="text-sm font-medium text-zinc-900">Live editors</div>
               <p className="mt-1 text-xs text-zinc-600">
@@ -856,30 +895,37 @@ export function StatsStyleEditor() {
           title="Scratch page"
           description="These settings style the scratch page separately, with its own surfaces, fonts, leaderboard size, and chart palette."
         >
-          <div className="grid gap-4">
-            <BackgroundEditor label="Page background" value={style.scratchBackground} onChange={(scratchBackground) => setStyle((s) => ({ ...s, scratchBackground }))} />
-            <BackgroundEditor label="Container background" value={style.scratchContainerBackground} onChange={(scratchContainerBackground) => setStyle((s) => ({ ...s, scratchContainerBackground }))} />
-            <BackgroundEditor label="Element background" value={style.scratchElementBackground} onChange={(scratchElementBackground) => setStyle((s) => ({ ...s, scratchElementBackground }))} />
-          </div>
+          {matched ? (
+            <MatchNote>Match all pages is on, so the greyed out settings follow the Blackjack page. The leaderboard header and tabs can still be styled here.</MatchNote>
+          ) : null}
+          <MatchLock locked={matched}>
+            <div className="grid gap-4">
+              <BackgroundEditor label="Page background" value={shown.scratchBackground} onChange={(scratchBackground) => setStyle((s) => ({ ...s, scratchBackground }))} />
+              <BackgroundEditor label="Container background" value={shown.scratchContainerBackground} onChange={(scratchContainerBackground) => setStyle((s) => ({ ...s, scratchContainerBackground }))} />
+              <BackgroundEditor label="Element background" value={shown.scratchElementBackground} onChange={(scratchElementBackground) => setStyle((s) => ({ ...s, scratchElementBackground }))} />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <AdvancedColorField label="Font color" value={shown.scratchFontColor} onChange={(scratchFontColor) => setStyle((s) => ({ ...s, scratchFontColor }))} />
+              <SelectField label="Font style" value={shown.scratchFontStyle} onChange={(scratchFontStyle) => setStyle((s) => ({ ...s, scratchFontStyle }))} />
+              <NumberField label="Leaderboard size" value={shown.scratchLeaderboardSize} min={1} max={100} onChange={(scratchLeaderboardSize) => setStyle((s) => ({ ...s, scratchLeaderboardSize }))} />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <AdvancedColorField label="Cards chart color" value={shown.scratchChartCardsColor} onChange={(scratchChartCardsColor) => setStyle((s) => ({ ...s, scratchChartCardsColor }))} />
+              <AdvancedColorField label="Winning cards chart color" value={shown.scratchChartWinsColor} onChange={(scratchChartWinsColor) => setStyle((s) => ({ ...s, scratchChartWinsColor }))} />
+              <AdvancedColorField label="Total value chart color" value={shown.scratchChartValueColor} onChange={(scratchChartValueColor) => setStyle((s) => ({ ...s, scratchChartValueColor }))} />
+            </div>
+          </MatchLock>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <AdvancedColorField label="Font color" value={style.scratchFontColor} onChange={(scratchFontColor) => setStyle((s) => ({ ...s, scratchFontColor }))} />
-            <SelectField label="Font style" value={style.scratchFontStyle} onChange={(scratchFontStyle) => setStyle((s) => ({ ...s, scratchFontStyle }))} />
-            <NumberField label="Leaderboard size" value={style.scratchLeaderboardSize} min={1} max={100} onChange={(scratchLeaderboardSize) => setStyle((s) => ({ ...s, scratchLeaderboardSize }))} />
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <AdvancedColorField label="Cards chart color" value={style.scratchChartCardsColor} onChange={(scratchChartCardsColor) => setStyle((s) => ({ ...s, scratchChartCardsColor }))} />
-            <AdvancedColorField label="Winning cards chart color" value={style.scratchChartWinsColor} onChange={(scratchChartWinsColor) => setStyle((s) => ({ ...s, scratchChartWinsColor }))} />
-            <AdvancedColorField label="Total value chart color" value={style.scratchChartValueColor} onChange={(scratchChartValueColor) => setStyle((s) => ({ ...s, scratchChartValueColor }))} />
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <BackgroundEditor
-              label="Leaderboard table background"
-              value={style.scratchLeaderboardTableBackground}
-              onChange={(scratchLeaderboardTableBackground) => setStyle((s) => ({ ...s, scratchLeaderboardTableBackground }))}
-            />
+            <MatchLock locked={matched}>
+              <BackgroundEditor
+                label="Leaderboard table background"
+                value={shown.scratchLeaderboardTableBackground}
+                onChange={(scratchLeaderboardTableBackground) => setStyle((s) => ({ ...s, scratchLeaderboardTableBackground }))}
+              />
+            </MatchLock>
             <BackgroundEditor
               label="Leaderboard table header background"
               value={style.scratchLeaderboardTableHeaderBackground}

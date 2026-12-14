@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import {getBackgroundStyleCss, getStatsFontFamily} from "@/lib/statsStyleShared";
+import {getBackgroundStyleCss, getScratchHeaderTextColor, getStatsFontFamily} from "@/lib/statsStyleShared";
 import { cache } from "react";
 import { getStatsStyleForUploader } from "@/lib/statsStyle";
 import { ensureAuthCollections, ensureGameCollections, getDb, type UserDoc } from "@/lib/db";
@@ -81,6 +81,7 @@ export async function ScratchStatsPage({
   const pageBackgroundStyle = getBackgroundStyleCss(style.scratchBackground);
   const containerBackgroundStyle = getBackgroundStyleCss(style.scratchContainerBackground);
   const elementBackgroundStyle = getBackgroundStyleCss(style.scratchElementBackground);
+  const headerTextColor = getScratchHeaderTextColor(style);
 
   return (
     <div className="container-main min-h-screen w-full px-4 py-10" style={{ ...pageBackgroundStyle, color: style.scratchFontColor, fontFamily }}>
@@ -115,10 +116,10 @@ export async function ScratchStatsPage({
       </div>
       <div className="mx-auto w-full max-w-5xl rounded-3xl border border-black/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.18)]" style={containerBackgroundStyle}>
         <div className="flex flex-col gap-2">
-          <h1 className={"text-2xl font-semibold"} style={{ color: style.scratchFontColor }}>{result.displayName}</h1>
-          <p className="text-sm" style={{ color: style.scratchFontColor }}>
+          <h1 className={"text-2xl font-semibold"} style={{ color: headerTextColor }}>{result.displayName}</h1>
+          <p className="text-sm" style={{ color: headerTextColor }}>
             Stats for uploader{" "}
-            <span className="font-medium" style={{ color: style.scratchFontColor }}>
+            <span className="font-medium" style={{ color: headerTextColor }}>
               {result.username || result.displayName}
             </span>
           </p>

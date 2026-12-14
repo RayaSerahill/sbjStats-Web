@@ -2,7 +2,7 @@ import "server-only";
 
 import { MongoServerError, ObjectId, type Db } from "mongodb";
 import { getDb } from "./db";
-import { normalizeStatsStyle, type NormalizedStatsStyle } from "./statsStyleShared";
+import { normalizeStatsStyle, resolveMatchedStatsStyle, type NormalizedStatsStyle } from "./statsStyleShared";
 
 export {
   DEFAULT_STATS_STYLE,
@@ -50,11 +50,12 @@ function versionSummaries(history: Pick<StatsStyleVersion, "id" | "savedAt">[] =
   return history.map(({ id, savedAt }) => ({ id: id.toHexString(), savedAt: savedAt.toISOString() }));
 }
 
+/** The style to render public pages with. Editors need the saved one from getStatsStyleWithHistory. */
 export async function getStatsStyleForUploader(uploaderId: string, db?: Db): Promise<NormalizedStatsStyle> {
   const database = db ?? (await getDb());
   const styles = database.collection<StatsStyleDoc>("stats_styles");
   const row = await styles.findOne({ uploaderId }, { projection: { history: 0 } });
-  return normalizeStatsStyle(row);
+  return resolveMatchedStatsStyle(normalizeStatsStyle(row));
 }
 
 export async function getStatsStyleWithHistory(uploaderId: string, db: Db) {

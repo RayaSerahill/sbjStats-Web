@@ -6,7 +6,7 @@ import {
   type FortuneColorKey,
   type FortuneSurfaceKey,
   type FortuneTheme,
-} from "./fortuneTheme";
+} from "@/lib/fortuneTheme";
 
 export type StatsFontStyle = "sans" | "serif" | "mono" | "old-london";
 /** classic: the scratch-styled wheel page. fortune: the pastel Wheel of Fortune board. */
@@ -41,6 +41,8 @@ export type StatsNavItemStyle = {
 };
 
 export type NormalizedStatsStyle = {
+  /** Dress the Scratch, Marbles and Wheel pages in the Blackjack page's style. */
+  matchAllPages: boolean;
   wheelLayout: StatsWheelLayout;
   /** Colours and surfaces of the Fortune wheel layout. */
   fortune: FortuneTheme;
@@ -111,6 +113,7 @@ const defaultNavItemStyle = (backgroundColor: string, fontColor: string, fontSty
 });
 
 export const DEFAULT_STATS_STYLE: NormalizedStatsStyle = {
+  matchAllPages: false,
   wheelLayout: "classic",
   fortune: DEFAULT_FORTUNE_THEME,
   background: defaultBackground("#000000"),
@@ -307,6 +310,7 @@ export function normalizeStatsStyle(input?: Partial<NormalizedStatsStyle> | null
   const playerSearchChartTotalProfitColor = normalizeHex(input?.playerSearchChartTotalProfitColor, playerSearchAccentColor);
 
   return {
+    matchAllPages: normalizeBool(input?.matchAllPages, DEFAULT_STATS_STYLE.matchAllPages),
     wheelLayout: normalizeWheelLayout(input?.wheelLayout, DEFAULT_STATS_STYLE.wheelLayout),
     fortune: normalizeFortuneTheme(input?.fortune),
     background,
@@ -387,6 +391,40 @@ export function normalizeStatsStyle(input?: Partial<NormalizedStatsStyle> | null
     publicNavHover: normalizeNavItemStyle(input?.publicNavHover, DEFAULT_STATS_STYLE.publicNavHover),
     publicNavActive: normalizeNavItemStyle(input?.publicNavActive, DEFAULT_STATS_STYLE.publicNavActive),
   };
+}
+
+/**
+ * The style the public pages actually wear. With "Match all pages" on, every
+ * setting that competes with the Blackjack page takes its value from there.
+ * Only apply this when rendering: the host's own values must stay in the saved
+ * style so they return when matching is turned off.
+ *
+ * The leaderboard header and tabs keep their own colours, as Blackjack has no
+ * equivalent. Fortune brings its own palette, so the wheel falls back to classic.
+ */
+export function resolveMatchedStatsStyle(style: NormalizedStatsStyle): NormalizedStatsStyle {
+  if (!style.matchAllPages) return style;
+
+  return {
+    ...style,
+    wheelLayout: "classic",
+    scratchBackground: style.background,
+    scratchContainerBackground: style.containerBackground,
+    scratchElementBackground: style.elementBackground,
+    scratchFontColor: style.fontColor,
+    scratchFontStyle: style.fontStyle,
+    scratchLeaderboardSize: style.leaderboardSize,
+    scratchChartCardsColor: style.pieChartColors[0] ?? DEFAULT_STATS_STYLE.scratchChartCardsColor,
+    scratchChartWinsColor: style.pieChartColors[1] ?? DEFAULT_STATS_STYLE.scratchChartWinsColor,
+    scratchChartValueColor: style.barChartProfitColor,
+    // Leaderboard rows use the page's font colour, so their background has to follow too.
+    scratchLeaderboardTableBackground: style.elementBackground,
+  };
+}
+
+/** Title colour of the Scratch, Marbles and classic Wheel pages, which have no setting of their own for it. */
+export function getScratchHeaderTextColor(style: NormalizedStatsStyle) {
+  return style.matchAllPages ? style.headerTextColor : style.scratchFontColor;
 }
 
 export function getStatsFontFamily(fontStyle: StatsFontStyle) {

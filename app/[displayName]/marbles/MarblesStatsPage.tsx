@@ -8,7 +8,7 @@ import { loadMarblesStatsForUploader } from "@/lib/marblesStats";
 import { normalizePublicStatsRootGame } from "@/lib/publicStatsRoutes";
 import { findPublicStatsUser } from "@/lib/publicStatsUser";
 import { getStatsStyleForUploader } from "@/lib/statsStyle";
-import { getBackgroundStyleCss, getStatsFontFamily } from "@/lib/statsStyleShared";
+import { getBackgroundStyleCss, getScratchHeaderTextColor, getStatsFontFamily } from "@/lib/statsStyleShared";
 import { MarblesLeaderboard } from "./leaderboard";
 
 const loadPage = cache(async (displayName: string) => {
@@ -66,6 +66,7 @@ export async function MarblesStatsPage({ params }: { params: Promise<{ displayNa
   const username = page.username || page.displayName;
 
   const fontColor = style.scratchFontColor;
+  const headerTextColor = getScratchHeaderTextColor(style);
   const fontFamily = getStatsFontFamily(style.scratchFontStyle);
   const pageBackgroundStyle = getBackgroundStyleCss(style.scratchBackground);
   const containerBackgroundStyle = getBackgroundStyleCss(style.scratchContainerBackground);
@@ -137,8 +138,8 @@ export async function MarblesStatsPage({ params }: { params: Promise<{ displayNa
       </div>
       <div className="mx-auto w-full max-w-5xl rounded-3xl border border-black/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.18)]" style={containerBackgroundStyle}>
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold" style={{ color: fontColor }}>{page.displayName}</h1>
-          <p className="text-sm" style={{ color: fontColor }}>
+          <h1 className="text-2xl font-semibold" style={{ color: headerTextColor }}>{page.displayName}</h1>
+          <p className="text-sm" style={{ color: headerTextColor }}>
             Marbles stats for uploader <span className="font-medium">{username}</span>
           </p>
         </div>

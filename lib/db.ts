@@ -1,5 +1,5 @@
 import type { Db, ObjectId } from "mongodb";
-import clientPromise from "./mongodb";
+import { getMongoClient } from "./mongodb";
 import type { PublicStatsGame } from "./publicStatsRoutes";
 
 export type UserRole = "owner" | "admin" | "dealer";
@@ -78,7 +78,7 @@ let gameInitPromise: Promise<void> | null = null;
 let teamInitPromise: Promise<void> | null = null;
 
 export async function getDb(): Promise<Db> {
-  const client = await clientPromise;
+  const client = await getMongoClient();
   return client.db(dbName());
 }
 
@@ -106,7 +106,11 @@ export async function ensureAuthCollections() {
       await users.createIndex({ apiKeyCreatedAt: -1 }, { sparse: true });
       await whitelist.createIndex({ type: 1, value: 1 }, { unique: true });
       await whitelist.createIndex({ createdAt: -1 });
-    })();
+    })().catch((error) => {
+      // Don't cache a failure (e.g. a connection timeout); let the next call retry.
+      initPromise = null;
+      throw error;
+    });
   }
 
   await initPromise;
@@ -347,7 +351,11 @@ export async function ensureGameCollections() {
 
       const marblesSettings = db.collection("marbles_settings");
       await marblesSettings.createIndex({ uploaderId: 1 }, { unique: true });
-    })();
+    })().catch((error) => {
+      // Don't cache a failure (e.g. a connection timeout); let the next call retry.
+      gameInitPromise = null;
+      throw error;
+    });
   }
 
   await gameInitPromise;
@@ -382,7 +390,11 @@ export async function ensureTeamCollections() {
           partialFilterExpression: { status: "pending" },
         }
       );
-    })();
+    })().catch((error) => {
+      // Don't cache a failure (e.g. a connection timeout); let the next call retry.
+      teamInitPromise = null;
+      throw error;
+    });
   }
 
   await teamInitPromise;

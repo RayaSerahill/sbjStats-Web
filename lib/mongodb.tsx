@@ -9,18 +9,31 @@ const options: MongoClientOptions = {
     maxIdleTimeMS: 5000,
 };
 
-const client = new MongoClient(uri, options);
-attachDatabasePool(client);
-
+// Cached on globalThis so dev hot reloads reuse one client instead of opening a new pool each time.
 const globalForMongo = globalThis as unknown as {
+    _mongoClient?: MongoClient;
     _mongoClientPromise?: Promise<MongoClient>;
 };
 
-export const clientPromise =
-    globalForMongo._mongoClientPromise ?? client.connect();
+const client = (globalForMongo._mongoClient ??= new MongoClient(uri, options));
+attachDatabasePool(client);
 
-if (process.env.NODE_ENV !== "production") {
-    globalForMongo._mongoClientPromise = clientPromise;
+/**
+ * Resolves to the connected client. A failed connect (e.g. a server selection
+ * timeout during a network blip) is not cached: the next call tries again,
+ * instead of every request replaying the same rejected promise until restart.
+ */
+export function getMongoClient(): Promise<MongoClient> {
+    if (!globalForMongo._mongoClientPromise) {
+        const attempt = client.connect();
+        globalForMongo._mongoClientPromise = attempt;
+        attempt.catch(() => {
+            if (globalForMongo._mongoClientPromise === attempt) {
+                globalForMongo._mongoClientPromise = undefined;
+            }
+        });
+    }
+    return globalForMongo._mongoClientPromise;
 }
 
-export default clientPromise;
+export default getMongoClient;
